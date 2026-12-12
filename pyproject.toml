@@ -27,10 +27,12 @@ dependencies = [
     # The ceiling guards a private API. serve_http() holds a FastMCP server's
     # lifespan open through FastMCP._lifespan_manager() and relies on it being
     # reference-counted, so the per-hostname apps share one lifespan instead of
-    # each running it. No public API offers that for several apps (checked
-    # through 4.1.0), and a private method carries no compatibility promise: a
-    # major that renames it or drops the counting must be unresolvable rather
-    # than break every consumer at startup.
+    # each running it. No released public API offers that for several apps
+    # (checked through 4.1.0), and a private method carries no compatibility
+    # promise: a major that renames it or drops the counting must be
+    # unresolvable rather than break every consumer at startup. The public
+    # replacement, lifespan_context(), is accepted upstream (fastmcp#5648,
+    # PR #6447); see "Upstream contribution candidates" in CLAUDE.md.
     "fastmcp>=4.0.8,<5",
     # FernetEncryptionWrapper and the stores' setup()/close() lifecycle. The
     # floor matches what fastmcp already enforces (py-key-value-aio>=0.4.4,<0.5),

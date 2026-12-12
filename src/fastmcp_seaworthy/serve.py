@@ -259,7 +259,8 @@ async def serve_http(
             # is reference-counted -- a property no public API promises. Holding
             # it open here, as run_http_async does, keeps the server lifespan
             # running from before the first child starts until after the last
-            # one stops.
+            # one stops. Switch to the public server.lifespan_context() once a
+            # fastmcp release ships it (PrefectHQ/fastmcp#5648, PR #6447).
             async with server._lifespan_manager():
                 for base_url in base_urls:
                     logger.info(
