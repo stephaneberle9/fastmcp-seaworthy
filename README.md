@@ -73,7 +73,7 @@ uv add 'fastmcp-seaworthy[dynamodb]'
 uv add 'fastmcp-seaworthy[postgres]'
 ```
 
-Requires Python 3.10+ and FastMCP 4.
+Requires Python 3.11+ and FastMCP 4.2.10 or a later 4.x release.
 
 ## Usage
 
@@ -508,7 +508,7 @@ hostname, since one list applies to every identity's app.
 
 `build_host_router(server, base_urls, auth_for, /, *, path=None, json_response=None, stateless_http=None, middleware=None, host_origin_protection=None, allowed_hosts=None, allowed_origins=None, session_idle_timeout=None)`
 — builds the `HostRouter` that `serve_http` serves, for callers that run the ASGI
-app themselves. Those callers hold `server._lifespan_manager()` open around it
+app themselves. Those callers hold `server.lifespan_context()` open around it
 if the server lifespan must outlive the router, as `serve_http` does.
 
 ### `OAuthStateSettings`

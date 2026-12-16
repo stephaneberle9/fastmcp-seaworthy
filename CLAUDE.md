@@ -40,8 +40,8 @@ from a non-public context and replace them.
 This package holds building blocks that any FastMCP server needs to run in
 production, independent of what the server does. Something belongs here when
 at least two independent servers need it and it touches no server's own domain.
-Code that depends on FastMCP internals (`_lifespan_manager`, `OAuthProxy`'s key
-derivation) is the strongest candidate, because this is the one place a FastMCP
+Code that depends on FastMCP internals (`OAuthProxy`'s private attributes, its
+key derivation) is the strongest candidate, because this is the one place a FastMCP
 release that changes them gets fixed and tested.
 
 ## Upstream contribution candidates
@@ -61,16 +61,3 @@ behavior.
   (`test_without_the_allowlist_fastmcp_accepts_any_redirect_uri` notices when
   that changes). Not proposed yet; no FastMCP issue or PR covered it as of
   2026-11-10.
-- **One server lifespan shared by several HTTP apps.** `serve_http`
-  (`serve.py`) holds the private, reference-counted `server._lifespan_manager()`
-  open around the per-hostname apps, which `build_host_router` builds with
-  `create_streamable_http_app` and a copy of `http_app`'s settings defaults.
-  This is the reason `fastmcp` is capped below 5. FastMCP's maintainers accepted
-  a public `lifespan_context()` plus `http_app(auth=...)`, where omitting
-  `auth` keeps the server's provider and `None` means no auth
-  (PrefectHQ/fastmcp#5648); PR #6447 implements it and was open as of
-  2026-12-12. Once a release ships it: hold `server.lifespan_context()` in
-  `serve_http`, build each app with `server.http_app(auth=...)`, raise the
-  floor to that release, reconsider the `<5` ceiling and its test in
-  `test_dependency_constraints.py`, and drop the `_lifespan_manager`
-  assertion in `run-smoke.yml`.

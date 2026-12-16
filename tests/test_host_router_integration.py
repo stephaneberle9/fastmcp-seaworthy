@@ -172,14 +172,11 @@ async def test_every_host_serves_a_live_mcp_session_over_one_server_lifespan():
     hostname -- not just the canonical one whose lifespan might have run by
     accident -- while the server behind them runs its lifespan exactly once.
 
-    The nesting mirrors ``serve_http``: the server's private, reference-counted
-    ``_lifespan_manager`` is held open around the router, and every child's
-    session manager enters it again on startup. That private API is the one
-    thing this package borrows from fastmcp without a compatibility promise, so
-    this test is where its loss must surface: an ``AttributeError`` if the
-    method disappears, and a lifespan entered once per hostname -- or torn
-    down when the router stops, while the server is still being served -- if
-    it stops counting.
+    The nesting mirrors ``serve_http``: the server's ``lifespan_context()`` is
+    held open around the router, and every child's session manager enters the
+    server lifespan again on startup. This test is where a change in that
+    contract must surface: a lifespan entered once per hostname, or torn down
+    when the router stops while the server is still being served.
     """
     lifespan_events: list[str] = []
 
@@ -200,12 +197,12 @@ async def test_every_host_serves_a_live_mcp_session_over_one_server_lifespan():
     # No auth here: this test is about the transport being live, and the 401
     # test above already covers the auth boundary.
     apps = {
-        base_url: create_streamable_http_app(server=server, streamable_http_path="/mcp")
+        base_url: server.http_app(path="/mcp", auth=None)
         for base_url in (PRIMARY, ALIAS)
     }
     router = HostRouter(apps, canonical_base_url=PRIMARY)
 
-    async with server._lifespan_manager():
+    async with server.lifespan_context():
         async with running(router):
             await _initialize_on_every_host(router)
             assert lifespan_events == ["enter"], "server lifespan ran per hostname"

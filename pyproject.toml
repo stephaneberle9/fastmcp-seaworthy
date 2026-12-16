@@ -8,7 +8,7 @@ license-files = ["LICENSE"]
 authors = [
     { name = "Stephan Eberle", email = "stephaneberle9@gmail.com" }
 ]
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 keywords = ["fastmcp", "mcp", "oauth", "deployment", "dynamodb", "postgresql"]
 classifiers = [
     "Development Status :: 4 - Beta",
@@ -18,22 +18,21 @@ classifiers = [
     "Topic :: Internet :: WWW/HTTP :: HTTP Servers",
 ]
 dependencies = [
-    # The floor: 4.0.8 is the first release carrying all of OAuthProxy's
-    # security fixes (4.0.4 rejects ID-JAG tokens unless identity assertion is
+    # The floor: 4.2.10 is the first release with the public API serve_http()
+    # is built on, FastMCP.lifespan_context() to own one server lifespan for
+    # several apps and http_app(auth=...) to build each with its own provider
+    # (fastmcp#5648). It also carries all of OAuthProxy's security fixes of the
+    # 4.0 line (4.0.4 rejects ID-JAG tokens unless identity assertion is
     # configured, 4.0.6 keeps Google access tokens out of request URLs, 4.0.8
     # revokes the upstream refresh token instead of sending the proxy's own
     # token upstream).
     #
-    # The ceiling guards a private API. serve_http() holds a FastMCP server's
-    # lifespan open through FastMCP._lifespan_manager() and relies on it being
-    # reference-counted, so the per-hostname apps share one lifespan instead of
-    # each running it. No released public API offers that for several apps
-    # (checked through 4.1.0), and a private method carries no compatibility
-    # promise: a major that renames it or drops the counting must be
-    # unresolvable rather than break every consumer at startup. The public
-    # replacement, lifespan_context(), is accepted upstream (fastmcp#5648,
-    # PR #6447); see "Upstream contribution candidates" in CLAUDE.md.
-    "fastmcp>=4.0.8,<5",
+    # The ceiling guards private APIs. ClientAllowlist reads OAuthProxy's
+    # _upstream_client_id and _cimd_manager and replaces get_client and
+    # register_client on the provider instance. Private attributes carry no
+    # compatibility promise: a major that renames or reshapes them must be
+    # unresolvable rather than break every consumer at startup.
+    "fastmcp>=4.2.10,<5",
     # FernetEncryptionWrapper and the stores' setup()/close() lifecycle. The
     # floor matches what fastmcp already enforces (py-key-value-aio>=0.4.4,<0.5),
     # where DynamoDBStore takes the auto_create switch used to leave table

@@ -18,7 +18,6 @@ from typing import TYPE_CHECKING, Any, Literal
 
 import fastmcp
 import uvicorn
-from fastmcp.server.http import create_streamable_http_app
 from fastmcp.utilities.logging import temporary_log_level
 
 from .host_router import HostRouter, check_distinct_hosts
@@ -65,9 +64,10 @@ def build_host_router(
     requests with no or an unknown ``Host``, such as health probes addressing
     the pod IP.
 
-    Construct ``server`` without ``auth=``: auth is supplied per app here, and a
-    server never served through its own ``http_app()`` cannot be reached
-    unauthenticated by accident.
+    Each app is the server's own ``http_app()``, so every keyword left unset
+    falls back to FastMCP's settings exactly as it does there. Construct
+    ``server`` without ``auth=``: auth is supplied per app here, and a provider
+    on the server would never be used.
 
     Args:
         server: The FastMCP server backing every identity.
@@ -100,44 +100,21 @@ def build_host_router(
     if not base_urls:
         raise ValueError("build_host_router requires at least one base URL")
     check_distinct_hosts(base_urls)
-    mcp_path = path if path is not None else fastmcp.settings.streamable_http_path
     apps = {
-        base_url: create_streamable_http_app(
-            server=server,
-            streamable_http_path=mcp_path,
-            auth=auth_for(base_url),
-            json_response=(
-                json_response
-                if json_response is not None
-                else fastmcp.settings.json_response
-            ),
-            stateless_http=(
-                stateless_http
-                if stateless_http is not None
-                else fastmcp.settings.stateless_http
-            ),
-            debug=fastmcp.settings.debug,
+        base_url: server.http_app(
+            path=path,
+            json_response=json_response,
+            stateless_http=stateless_http,
             middleware=middleware,
-            host_origin_protection=(
-                host_origin_protection
-                if host_origin_protection is not None
-                else fastmcp.settings.http_host_origin_protection
-            ),
-            allowed_hosts=(
-                allowed_hosts
-                if allowed_hosts is not None
-                else fastmcp.settings.http_allowed_hosts
-            ),
+            host_origin_protection=host_origin_protection,
+            allowed_hosts=list(allowed_hosts) if allowed_hosts is not None else None,
             allowed_origins=(
-                allowed_origins
-                if allowed_origins is not None
-                else fastmcp.settings.http_allowed_origins
+                list(allowed_origins) if allowed_origins is not None else None
             ),
-            session_idle_timeout=(
-                session_idle_timeout
-                if session_idle_timeout is not None
-                else fastmcp.settings.http_session_idle_timeout
-            ),
+            session_idle_timeout=session_idle_timeout,
+            # Always explicit: None serves this hostname unauthenticated rather
+            # than falling back to a provider on the server.
+            auth=auth_for(base_url),
         )
         for base_url in base_urls
     }
@@ -253,15 +230,11 @@ async def serve_http(
             config_kwargs["log_level"] = resolved_log_level
 
         with temporary_log_level(log_level):
-            # Private on purpose, and why fastmcp is capped below 5: the public
-            # per-app lifespans each enter this same manager through their
-            # session manager, so they share one server lifespan only because it
-            # is reference-counted -- a property no public API promises. Holding
-            # it open here, as run_http_async does, keeps the server lifespan
-            # running from before the first child starts until after the last
-            # one stops. Switch to the public server.lifespan_context() once a
-            # fastmcp release ships it (PrefectHQ/fastmcp#5648, PR #6447).
-            async with server._lifespan_manager():
+            # Owns the server lifespan for every per-hostname app: entered before
+            # the first app starts and left after the last one stops, so the
+            # user lifespan, providers and extensions start once, not once per
+            # hostname (PrefectHQ/fastmcp#5648).
+            async with server.lifespan_context():
                 for base_url in base_urls:
                     logger.info(
                         "Serving MCP server at %s%s", base_url.rstrip("/"), mcp_path
