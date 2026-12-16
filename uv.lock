@@ -1097,7 +1097,7 @@ test = [
 requires-dist = [
     { name = "asyncpg", marker = "extra == 'postgres'", specifier = ">=0.30.0" },
     { name = "cryptography", specifier = ">=45.0.0" },
-    { name = "fastmcp", specifier = ">=4.0.8,<5" },
+    { name = "fastmcp", specifier = ">=4.2.10,<5" },
     { name = "mcp", specifier = ">=2.0.0" },
     { name = "py-key-value-aio", specifier = ">=0.4.4" },
     { name = "py-key-value-aio", extras = ["dynamodb"], marker = "extra == 'dynamodb'", specifier = ">=0.4.4" },

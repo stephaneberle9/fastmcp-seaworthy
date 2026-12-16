@@ -64,8 +64,6 @@ jobs:
           import fastmcp_seaworthy as pkg
           for m in pkgutil.iter_modules(pkg.__path__, pkg.__name__ + "."):
               importlib.import_module(m.name)
-          import fastmcp
-          assert callable(getattr(fastmcp.FastMCP, "_lifespan_manager", None)), "fastmcp dropped _lifespan_manager"
           from key_value.aio.stores.dynamodb import DynamoDBStore
           print("resolved:", *(f"{d} {version(d)}" for d in ("fastmcp", "py-key-value-aio")))
           '

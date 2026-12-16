@@ -20,9 +20,9 @@ hostname in responses at the edge does not work either: it survives the metadata
 documents and the redirect, then fails at the server-to-server token exchange,
 where the ``redirect_uri`` must byte-match what the IdP saw earlier.
 
-The fix is to stop sharing one identity. FastMCP's ``_lifespan_manager`` is
-reference-counted and re-entrant by design, so a single FastMCP server can back
-several ASGI apps at once. This module builds one app per public base URL, each
+The fix is to stop sharing one identity. FastMCP's ``lifespan_context()`` owns
+one server lifespan for several ASGI apps, so a single FastMCP server can back
+them all at once. This module builds one app per public base URL, each
 with its own auth provider, and routes requests between them on the ``Host``
 header. One process, one tool catalog, N fully correct identities.
 :func:`fastmcp_seaworthy.serve.serve_http` assembles and runs exactly that.
