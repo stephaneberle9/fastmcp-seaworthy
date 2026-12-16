@@ -6,7 +6,9 @@ from contextlib import asynccontextmanager
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+import uvicorn
 from fastmcp import FastMCP
+from fastmcp.server.http import create_streamable_http_app
 
 from fastmcp_seaworthy import serve
 from fastmcp_seaworthy.host_router import HostRouter
@@ -70,9 +72,45 @@ class TestBuildHostRouter:
         kwargs = create_app.call_args.kwargs
         settings = serve.fastmcp.settings
         assert kwargs["streamable_http_path"] == settings.streamable_http_path
-        assert kwargs["host_origin_protection"] == settings.http_host_origin_protection
+        # ``or False``: FastMCP 4.2.9 made the setting optional, None meaning off.
+        assert kwargs["host_origin_protection"] == (
+            settings.http_host_origin_protection or False
+        )
         assert kwargs["allowed_hosts"] == settings.http_allowed_hosts
         assert kwargs["session_idle_timeout"] == settings.http_session_idle_timeout
+
+    def test_default_settings_build_every_app(self):
+        """Regression: from FastMCP 4.2.9 on, ``http_host_origin_protection``
+        defaults to None, which ``create_streamable_http_app`` refuses, so
+        every router built with default settings failed."""
+        with patch.object(
+            serve, "create_streamable_http_app", wraps=create_streamable_http_app
+        ) as create_app:
+            router = serve.build_host_router(
+                FastMCP(name="s"), [PRIMARY, ALIAS], lambda _: None
+            )
+
+        assert router.app_for_host("mcp.example.com") is not None
+        assert create_app.call_count == 2
+        for call in create_app.call_args_list:
+            assert call.kwargs["host_origin_protection"] in (True, False, "auto")
+
+    def test_an_unset_host_origin_protection_setting_means_off(self):
+        """None in the setting is resolved to False, as FastMCP's http_app()
+        does, on every FastMCP version, including those whose default is not
+        None."""
+        settings = serve.fastmcp.settings.model_copy(
+            update={"http_host_origin_protection": None}
+        )
+        with (
+            patch.object(serve.fastmcp, "settings", settings),
+            patch.object(
+                serve, "create_streamable_http_app", wraps=create_streamable_http_app
+            ) as create_app,
+        ):
+            serve.build_host_router(FastMCP(name="s"), [PRIMARY], lambda _: None)
+
+        assert create_app.call_args.kwargs["host_origin_protection"] is False
 
     def test_explicit_keywords_reach_every_app(self):
         with patch.object(serve, "create_streamable_http_app") as create_app:
@@ -254,3 +292,41 @@ class TestServeHttp:
             )
 
         assert build_router.call_args.kwargs["stateless_http"] is True
+
+
+class _StopOnceStarted(uvicorn.Server):
+    """A real uvicorn server that asks to stop as soon as it has started, so a
+    test sees a complete startup and shutdown, lifespans included."""
+
+    started_once = False
+
+    async def startup(self, sockets=None):
+        await super().startup(sockets)
+        type(self).started_once = self.started
+        self.should_exit = True
+
+
+class TestServeHttpStartsForReal:
+    async def test_starts_with_default_settings(self, monkeypatch):
+        """Regression: on FastMCP 4.2.9 and later, a server served with default
+        settings failed at startup on the unset ``http_host_origin_protection``.
+        Nothing is mocked: the real router is served by a real uvicorn, whose
+        startup fails when any app's lifespan does."""
+        monkeypatch.setattr(_StopOnceStarted, "started_once", False)
+        server = FastMCP(name="s")
+
+        @server.tool()
+        def ping() -> str:
+            return "pong"
+
+        with patch.object(serve.uvicorn, "Server", _StopOnceStarted):
+            await serve.serve_http(
+                server,
+                [PRIMARY, ALIAS],
+                lambda _: None,
+                show_banner=False,
+                host="127.0.0.1",
+                port=0,
+            )
+
+        assert _StopOnceStarted.started_once
