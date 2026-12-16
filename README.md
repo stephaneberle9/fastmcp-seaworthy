@@ -73,7 +73,7 @@ uv add 'fastmcp-seaworthy[dynamodb]'
 uv add 'fastmcp-seaworthy[postgres]'
 ```
 
-Requires Python 3.10+ and FastMCP 4.
+Requires Python 3.11+ and FastMCP 4.
 
 ## Usage
 

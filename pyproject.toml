@@ -8,7 +8,7 @@ license-files = ["LICENSE"]
 authors = [
     { name = "Stephan Eberle", email = "stephaneberle9@gmail.com" }
 ]
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 keywords = ["fastmcp", "mcp", "oauth", "deployment", "dynamodb", "postgresql"]
 classifiers = [
     "Development Status :: 4 - Beta",
